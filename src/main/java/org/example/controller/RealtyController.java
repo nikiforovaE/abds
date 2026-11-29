@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 
 @RestController
+@RequestMapping("/realty")
 public class RealtyController {
 
     private final ClickHouseRepository repository;
@@ -17,12 +18,12 @@ public class RealtyController {
         this.repository = repository;
     }
 
-    @GetMapping("/realty/{id}")
+    @GetMapping("/{id}")
     public ResponseEntity<?> getRealty(@PathVariable Long id) {
         return ResponseEntity.ok(repository.getRealty(id));
     }
 
-    @PostMapping("/realty/{id}/gauges")
+    @PostMapping("/{id}/gauges")
     public ResponseEntity<?> postGaugeBinding(@PathVariable Long id, @RequestBody(required = false) Map<String, Object> body) {
         if (body == null || !(body.get("gauge_id") instanceof Number gaugeNum)) {
             return ResponseEntity.badRequest().body(Map.of("message", "invalid \"gauge_id\" field"));

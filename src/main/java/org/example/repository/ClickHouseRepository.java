@@ -57,12 +57,6 @@ public class ClickHouseRepository {
         jdbcTemplate.update(sql, id, fio, phone, phonePrev, createdAt, id);
     }
 
-    public void insertUserVersion(Long id, String fio, String phone, String phonePrev, String createdAt) {
-        String sql = "INSERT INTO dim_users (id, fio, phone, phone_prev, created_at, updated_at) " +
-                "VALUES (?, ?, ?, ?, ?, now())";
-        jdbcTemplate.update(sql, id, fio, phone, phonePrev, createdAt);
-    }
-
     public Map<String, Object> getRealty(Long id) {
         String sql = "SELECT id, address, square, type, number, rooms, floor, porch " +
                 "FROM dim_realty WHERE id = ? LIMIT 1";
@@ -86,13 +80,11 @@ public class ClickHouseRepository {
                               String readingDate, Integer dayKw, Integer nightKw) {
         String sql = "INSERT INTO fact_meter_readings " +
                 "(realty_id, user_id, tariff_id, gauge_id, reading_date, day_kw, night_kw, created_at) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, now())";
-        jdbcTemplate.update(sql, realtyId, userId, tariffId, gaugeId, readingDate, dayKw, nightKw);
+                "SELECT ?, ?, ?, ?, ?, ?, ?, greatest(now(), (SELECT max(created_at) FROM fact_meter_readings WHERE realty_id = ? AND gauge_id = ? AND reading_date = ?) + INTERVAL 1 SECOND)";
+        jdbcTemplate.update(sql, realtyId, userId, tariffId, gaugeId, readingDate, dayKw, nightKw, realtyId, gaugeId, readingDate);
     }
 
-    public List
-
-    getReadings(Long realtyId, String dateFrom, String dateTo) {
+    public List getReadings(Long realtyId, String dateFrom, String dateTo) {
         String sql = "SELECT toString(reading_date) AS reading_date, user_id, tariff_id, gauge_id, day_kw, night_kw " +
                 "FROM fact_meter_readings FINAL " +
                 "WHERE realty_id = ? AND reading_date >= ? AND reading_date <= ? " +
@@ -106,7 +98,6 @@ public class ClickHouseRepository {
     }
 
     public List<Map<String, Object>>
-
     getInvoices(Long realtyId, Integer limit, Integer offset) {
         String sql = "SELECT tariff_id, gauge_id, day_kw, night_kw, price, " +
                 "toString(deadline) AS deadline, " +
