@@ -1,4 +1,4 @@
-.PHONY: run rund stop setup schema teardown load gen
+.PHONY: run rund stop rerun setup schema teardown load gen
 
 include .env.local
 export
@@ -17,6 +17,9 @@ rund:
 stop:
 	@echo "Останавливаю проект..."
 	docker compose --env-file .env.local down
+
+# Перезапускает проект
+rerun: stop run
 
 # Настройка и прогрев системы.
 # Создаст схему БД, сгенерирует и загрузит все датасеты в таблицы.

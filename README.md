@@ -24,7 +24,9 @@ Backend-сервис вымышленной ЖКХ-компании для пр�
     - ClickHouse JDBC (all): Драйвер для подключения к ClickHouse.
     - Spring Boot Starter JDBC: Взаимодействие с ClickHouse через JdbcTemplate.
     - Lombok: Автогенерация геттеров, сеттеров и конструкторов.
-- **Инструментарий:** Docker, Docker Compose, Python 3, Make
+    - Springdoc OpenAPI WebMVC UI (Swagger UI): Автоматическая генерация интерактивной спецификации API и визуальный
+      веб-интерфейс для отправки запросов.
+- **Инструментарий:** Docker, Docker Compose, Python 3, Make, Swagger (OpenAPI)
 
 ---
 
@@ -93,6 +95,13 @@ erDiagram
 ---
 
 ## 📋 API Эндпоинты
+
+Вся интерактивная документация API генерируется автоматически на основе OpenAPI-спецификации.
+
+* **[Локальный Swagger UI](http://localhost:8080/swagger-ui/index.html):** доступен после запуска приложения
+* **[Файл спецификации](api/swagger-api-docs.json):** актуальный JSON-файл спецификации со всеми эндпоинтами
+
+### Основные эндпоинты:
 
 - `GET /ping` — проверка доступности сервиса.
 - `GET /users/{ id }` — карточка собственника.
