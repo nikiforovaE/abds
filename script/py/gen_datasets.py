@@ -45,6 +45,7 @@ def build_realties():
             "square": random.randint(80, 200),
             "type": "nrcp",
             "number": "",
+            "rooms": random.randint(1, 4),
             "floor": 1,
             "porch": 1,
             "commercial": True
@@ -62,6 +63,7 @@ def build_realties():
             "square": random.randint(35, 95),
             "type": "flat",
             "number": f"{porch}{floor:02d}{flat_idx}",
+            "rooms": random.randint(1, 4),
             "floor": floor,
             "porch": porch,
             "commercial": False
@@ -176,10 +178,10 @@ def main() -> None:
     # 2. dim_realty (1000 строк)
     realties = build_realties()
     realty_rows = [
-        [r["id"], r["address"], r["square"], r["type"], r["number"], r["floor"], r["porch"], "2023-10-01 10:00:00"]
+        [r["id"], r["address"], r["square"], r["type"], r["number"], r["rooms"], r["floor"], r["porch"], "2023-10-01 10:00:00"]
         for r in realties
     ]
-    write_csv("dim_realty.dataset.csv", ["id", "address", "square", "type", "number", "floor", "porch", "created_at"],
+    write_csv("dim_realty.dataset.csv", ["id", "address", "square", "type", "number", "rooms", "floor", "porch", "created_at"],
               realty_rows)
 
     # 3. dim_tariffs (SCD 2)
