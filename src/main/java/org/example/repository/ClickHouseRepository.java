@@ -51,6 +51,12 @@ public class ClickHouseRepository {
         return jdbcTemplate.queryForMap(sql, id);
     }
 
+    public synchronized void updateUserVersion(Long id, String fio, String phone, String phonePrev, String createdAt) {
+        String sql = "INSERT INTO dim_users (id, fio, phone, phone_prev, created_at, updated_at) " +
+                "SELECT ?, ?, ?, ?, ?, greatest(now(), (SELECT max(updated_at) FROM dim_users FINAL WHERE id = ?) + INTERVAL 1 SECOND)";
+        jdbcTemplate.update(sql, id, fio, phone, phonePrev, createdAt, id);
+    }
+
     public void insertUserVersion(Long id, String fio, String phone, String phonePrev, String createdAt) {
         String sql = "INSERT INTO dim_users (id, fio, phone, phone_prev, created_at, updated_at) " +
                 "VALUES (?, ?, ?, ?, ?, now())";
