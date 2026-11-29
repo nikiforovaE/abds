@@ -19,12 +19,8 @@ public class UserController {
     @GetMapping("/users/{id}")
     public ResponseEntity<?> getUser(@PathVariable Long id) {
         String sql = "SELECT id, fio, phone, phone_prev FROM dim_users FINAL WHERE id = ? LIMIT 1";
-        try {
-            Map<String, Object> user = jdbcTemplate.queryForMap(sql, id);
-            return ResponseEntity.ok(user);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Not found"));
-        }
+        Map<String, Object> user = jdbcTemplate.queryForMap(sql, id);
+        return ResponseEntity.ok(user);
     }
 
     @PatchMapping("/users/{id}")
@@ -54,8 +50,7 @@ public class UserController {
                 }
             }
 
-            String insertSql = "INSERT INTO dim_users (id, fio, phone, phone_prev, created_at, updated_at) " +
-                    "VALUES (?, ?, ?, ?, ?, now())";
+            String insertSql = "INSERT INTO dim_users (id, fio, phone, phone_prev, created_at, updated_at) " + "VALUES (?, ?, ?, ?, ?, now())";
             jdbcTemplate.update(insertSql, id, fioToSave, phoneToSave, phonePrevToSave, existing.get("created_at"));
 
             return ResponseEntity.noContent().build();

@@ -19,11 +19,7 @@ public class RealtyController {
 
     @GetMapping("/realty/{id}")
     public ResponseEntity<?> getRealty(@PathVariable Long id) {
-        try {
-            return ResponseEntity.ok(repository.getRealty(id));
-        } catch (EmptyResultDataAccessException e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Not found"));
-        }
+        return ResponseEntity.ok(repository.getRealty(id));
     }
 
     @PostMapping("/realty/{id}/gauges")

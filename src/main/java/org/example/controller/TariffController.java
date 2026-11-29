@@ -30,10 +30,6 @@ public class TariffController {
             return ResponseEntity.badRequest().body(Map.of("message", "invalid \"date\" parameter"));
         }
 
-        try {
-            return ResponseEntity.ok(repository.getTariffByDate(date + " 00:00:00"));
-        } catch (EmptyResultDataAccessException e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Not found"));
-        }
+        return ResponseEntity.ok(repository.getTariffByDate(date + " 00:00:00"));
     }
 }
