@@ -1,4 +1,4 @@
-.PHONY: run rund stop rerun setup schema teardown load gen
+.PHONY: run rund stop rerun setup schema kafka-schema load gen teardown streamer-start streamer-stop
 
 include .env.local
 export
@@ -23,7 +23,7 @@ rerun: stop run
 
 # Настройка и прогрев системы.
 # Создаст схему БД, сгенерирует и загрузит все датасеты в таблицы.
-setup: teardown schema gen load
+setup: schema kafka-schema gen load
 
 # Очистка системы
 teardown: .drop-ch
@@ -43,11 +43,11 @@ schema:
 # Загружает датасеты во все таблицы
 load:
 	@echo "Загружаем датасеты в ClickHouse..."
-	@for t in dim_users dim_realty dim_gauges dim_tariffs fact_gauge_bindings fact_meter_readings fact_invoice; do \
+	@for t in dim_users dim_realty dim_gauges dim_tariffs fact_gauge_bindings fact_invoice; do \
 		echo "Загружаем $$t..."; \
-		docker compose --env-file .env.local exec -T clickhouse clickhouse-client \
+		docker compose --env-file .env.local exec -T energosbyt_ch1 clickhouse-client \
 			--database "$(CLICKHOUSE_DATABASE)" \
-			--query "INSERT INTO $$t FORMAT CSVWithNames" < data/$$t.dataset.csv || exit 1; \
+			--query "INSERT INTO $${t}_dist FORMAT CSVWithNames" < data/$$t.dataset.csv || exit 1; \
 	done
 
 # Генерирует большие датасеты в data/.
@@ -55,3 +55,12 @@ gen:
 	@echo "Генерируем датасеты в data/..."
 	mkdir -p data
 	python3 script/py/gen_datasets.py
+
+kafka-schema:
+	@echo "Kafka schema..."
+
+streamer-start:
+	@echo "Starting streamer..."
+
+streamer-stop:
+	@echo "Stopping streamer..."
