@@ -93,7 +93,17 @@ kafka-schema:
 	docker compose --env-file .env.local exec -T energosbyt_ch5 clickhouse-client --database energosbyt --multiquery < script/sql/ddl/kafka_shard3.sql
 
 streamer-start:
-	@echo "Starting streamer..."
+	@echo "Запускаем стример в фоне..."
+	@pip3 install confluent-kafka --quiet 2>/dev/null || pip3 install --break-system-packages confluent-kafka --quiet 2>/dev/null || true
+	@KAFKA_BOOTSTRAP="$(KAFKA_HOST):$(KAFKA_PORT)" python3 script/py/streamer.py > /tmp/streamer.log 2>&1 & echo $$! > .streamer.pid
+	@echo "Стример запущен в фоне (PID: $$(cat .streamer.pid))"
 
 streamer-stop:
-	@echo "Stopping streamer..."
+	@echo "Останавливаем стример..."
+	@if [ -f .streamer.pid ]; then \
+		kill -TERM $$(cat .streamer.pid) 2>/dev/null || true; \
+		rm -f .streamer.pid; \
+		echo "Стример остановлен"; \
+	else \
+		echo "Стример не был запущен"; \
+	fi
