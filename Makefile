@@ -26,24 +26,36 @@ rerun: stop run
 setup: schema kafka-schema gen load
 
 # Очистка системы
-teardown: .drop-ch
+# Удаляет все таблицы на кластере и снимки в Keeper.
+teardown: .drop-ch .drop-wait .drop-kafka .drop-keeper
 
-# Создаёт схему базы данных.
-schema:
-	@echo "Создаём таблицы в ClickHouse..."
-	@for f in script/sql/ddl/*.table.sql; do \
-		case "$$f" in *.dist.table.sql) continue ;; esac; \
-		echo "Выполняю локальную таблицу $$f..."; \
-		./script/sh/run_sql.sh "$$f" || exit 1; \
-	done
-	@for f in script/sql/ddl/*.dist.table.sql; do \
-		echo "Выполняю distributed-обертку $$f..."; \
-		./script/sh/run_sql.sh "$$f" || exit 1; \
-	done
-
+# Удаляет таблицы на кластере.
 .drop-ch:
-	@echo "Удаляем таблицы в ClickHouse..."
-	@./script/sh/run_sql.sh script/sql/dml/drop_all.sql || true
+	@echo "Удаляем таблицы на кластере..."
+	@./script/sh/run_sql.sh \
+		script/sql/dml/drop_all.sql
+
+# Чистит дерево таблиц в Keeper: без этого повторный schema ловит REPLICA_ALREADY_EXISTS.
+.drop-keeper:
+	@echo "Чистим дерево таблиц в Keeper..."
+	@./script/sh/drop-keeper.sh
+
+# Сбрасывает очередь Kafka: удаляет топик gauges и consumer group.
+# Топик пересоздастся автоматически при первом сообщении стримера,
+# поэтому чтение всегда начинается с чистой очереди без накопленного lag.
+.drop-kafka:
+	@echo "Сбрасываем очереди и группы Kafka..."
+	@for s in 1 2 3; do \
+		docker compose --env-file .env.local exec -T energosbyt_kafka kafka-topics --bootstrap-server localhost:9092 --delete --topic gauges_shard$$s >/dev/null 2>&1 || true; \
+		docker compose --env-file .env.local exec -T energosbyt_kafka kafka-topics --bootstrap-server localhost:9092 --delete --topic payments_shard$$s >/dev/null 2>&1 || true; \
+		docker compose --env-file .env.local exec -T energosbyt_kafka kafka-consumer-groups --bootstrap-server localhost:9092 --delete --group clickhouse_gauges_shard$$s >/dev/null 2>&1 || true; \
+		docker compose --env-file .env.local exec -T energosbyt_kafka kafka-consumer-groups --bootstrap-server localhost:9092 --delete --group clickhouse_payments_shard$$s >/dev/null 2>&1 || true; \
+	done
+
+# Ждёт, пока DDL-очередь опустеет на всех узлах.
+.drop-wait:
+	@echo "Ждём опустошения DDL-очереди..."
+	@./script/sh/wait-ddl-queue.sh
 
 # Загружает датасеты во все таблицы
 load:
@@ -61,8 +73,24 @@ gen:
 	mkdir -p data
 	python3 script/py/gen_datasets.py
 
+# Создаёт схему базы данных.
+schema:
+	@echo "Создаём таблицы в ClickHouse..."
+	@for f in script/sql/ddl/*.table.sql; do \
+		case "$$f" in *.dist.table.sql) continue ;; esac; \
+		echo "Выполняю локальную таблицу $$f..."; \
+		./script/sh/run_sql.sh "$$f" || exit 1; \
+	done
+	@for f in script/sql/ddl/*.dist.table.sql; do \
+		echo "Выполняю distributed-обертку $$f..."; \
+		./script/sh/run_sql.sh "$$f" || exit 1; \
+	done
+
 kafka-schema:
-	@echo "Kafka schema..."
+	@echo "Создаём Kafka-интеграцию на первой реплике каждого шарда..."
+	docker compose --env-file .env.local exec -T energosbyt_ch1 clickhouse-client --database energosbyt --multiquery < script/sql/ddl/kafka_shard1.sql
+	docker compose --env-file .env.local exec -T energosbyt_ch3 clickhouse-client --database energosbyt --multiquery < script/sql/ddl/kafka_shard2.sql
+	docker compose --env-file .env.local exec -T energosbyt_ch5 clickhouse-client --database energosbyt --multiquery < script/sql/ddl/kafka_shard3.sql
 
 streamer-start:
 	@echo "Starting streamer..."
