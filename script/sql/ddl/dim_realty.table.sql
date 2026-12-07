@@ -1,4 +1,5 @@
-CREATE TABLE IF NOT EXISTS energosbyt.dim_realty
+-- Локальная таблица материальных объектов на кластере.
+CREATE TABLE IF NOT EXISTS energosbyt.dim_realty ON CLUSTER energosbyt
 (
     id         UInt64,  -- Snowflake ID
     address    String,  -- Адрес полностью
@@ -9,5 +10,6 @@ CREATE TABLE IF NOT EXISTS energosbyt.dim_realty
     floor      UInt8,   -- Этаж
     porch      UInt8,   -- Подъезд
     created_at DateTime -- Дата создания записи
-) ENGINE = MergeTree()
-ORDER BY id;
+) ENGINE = ReplicatedMergeTree('/clickhouse/tables/{shard}/dim_realty', '{replica}')
+      ORDER BY (address, id)
+      SETTINGS enable_block_number_column = 1, enable_block_offset_column = 1;

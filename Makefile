@@ -32,7 +32,12 @@ teardown: .drop-ch
 schema:
 	@echo "Создаём таблицы в ClickHouse..."
 	@for f in script/sql/ddl/*.table.sql; do \
-		echo "Выполняю $$f..."; \
+		case "$$f" in *.dist.table.sql) continue ;; esac; \
+		echo "Выполняю локальную таблицу $$f..."; \
+		./script/sh/run_sql.sh "$$f" || exit 1; \
+	done
+	@for f in script/sql/ddl/*.dist.table.sql; do \
+		echo "Выполняю distributed-обертку $$f..."; \
 		./script/sh/run_sql.sh "$$f" || exit 1; \
 	done
 
@@ -47,7 +52,7 @@ load:
 		echo "Загружаем $$t..."; \
 		docker compose --env-file .env.local exec -T energosbyt_ch1 clickhouse-client \
 			--database "$(CLICKHOUSE_DATABASE)" \
-			--query "INSERT INTO $${t}_dist FORMAT CSVWithNames" < data/$$t.dataset.csv || exit 1; \
+			--query "$$(cat script/sql/dml/load/$$t.sql)" < data/$$t.dataset.csv || exit 1; \
 	done
 
 # Генерирует большие датасеты в data/.
