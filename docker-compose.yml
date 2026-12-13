@@ -2,11 +2,10 @@ x-environment: &environment
   CLICKHOUSE_USER: ${CLICKHOUSE_USER}
   CLICKHOUSE_PASSWORD: "${CLICKHOUSE_PASSWORD}"
   CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
-  CLICKHOUSE_HOST: energosbyt-ch1
 
 x-clickhouse: &clickhouse
   image: clickhouse/clickhouse-server:26.7
-  mem_limit: 768m
+  mem_limit: 1024m
   mem_reservation: 256m
   environment:
     <<: *environment
@@ -154,6 +153,7 @@ services:
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
       GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_PLUGINS_PREINSTALL: grafana-clickhouse-datasource
       GF_PATHS_DATA: /var/lib/grafana
       GF_PATHS_LOGS: /var/log/grafana
       GF_LOG_MODE: console file

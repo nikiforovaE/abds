@@ -25,3 +25,7 @@ scrape_configs:
           - energosbyt_keeper1:9363
           - energosbyt_keeper2:9363
           - energosbyt_keeper3:9363
+
+  - job_name: 'kafka-exporter'
+    static_configs:
+      - targets: [ 'energosbyt_kafka_exporter:9308' ]
