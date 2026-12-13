@@ -181,7 +181,8 @@ public class ClickHouseRepository {
         String sql = "SELECT toString(reading_date) AS reading_date, user_id, tariff_id, gauge_id, day_kw, night_kw " +
                 "FROM fact_meter_readings_dist FINAL " +
                 "WHERE realty_id = ? AND reading_date >= ? AND reading_date <= ? " +
-                "ORDER BY reading_date ASC";
+                "ORDER BY reading_date ASC, created_at DESC " +
+                "LIMIT 1 BY reading_date";
         return jdbcTemplate.queryForList(sql, realtyId, dateFrom, dateTo);
     }
 
@@ -226,5 +227,34 @@ public class ClickHouseRepository {
                 "FROM dim_tariffs_dist FINAL " +
                 "WHERE valid_from <= ? AND valid_to > ? LIMIT 1";
         return jdbcTemplate.queryForMap(sql, dateTimeStr, dateTimeStr);
+    }
+
+    /**
+     * Возвращает общее количество платежей объекта недвижимости.
+     *
+     * @param realtyId идентификатор объекта недвижимости
+     * @return общее число платежей, совершённых по данному объекту
+     */
+    public Long countPayments(Long realtyId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT count() FROM fact_payments_dist WHERE realty_id = ?", Long.class, realtyId);
+    }
+
+    /**
+     * Возвращает список платежей объекта недвижимости с поддержкой пагинации,
+     * отсортированный по дате совершения платежа
+     *
+     * @param realtyId идентификатор объекта недвижимости
+     * @param limit    максимальное количество записей на странице
+     * @param offset   количество записей, которые необходимо пропустить
+     * @return список мап платежей
+     */
+    public List<Map<String, Object>> getPayments(Long realtyId, Integer limit, Integer offset) {
+        String sql = "SELECT price, " +
+                "toString(invoice_deadline) AS invoice_deadline, " +
+                "formatDateTime(created_at, '%Y-%m-%d %H:%i:%S') AS created_at " +
+                "FROM fact_payments_dist WHERE realty_id = ? " +
+                "ORDER BY created_at DESC LIMIT ? OFFSET ?";
+        return jdbcTemplate.queryForList(sql, realtyId, limit, offset);
     }
 }
