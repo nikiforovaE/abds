@@ -30,9 +30,11 @@ public class ClickHouseRepository {
      * @return true, если объект существует, иначе false
      */
     public boolean realtyExists(Long realtyId) {
-        Integer count = jdbcTemplate.queryForObject(
-                "SELECT count() FROM dim_realty_dist WHERE id = ?", Integer.class, realtyId);
-        return count != null && count > 0;
+        return !jdbcTemplate.query(
+                "SELECT id FROM dim_realty_dist WHERE id = ? LIMIT 1",
+                (rs, rowNum) -> rs.getLong("id"),
+                realtyId
+        ).isEmpty();
     }
 
     /**
