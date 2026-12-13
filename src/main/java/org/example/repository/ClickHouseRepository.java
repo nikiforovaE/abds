@@ -180,10 +180,14 @@ public class ClickHouseRepository {
      */
     @SuppressWarnings("rawtypes")
     public List getReadings(Long realtyId, String dateFrom, String dateTo) {
-        String sql = "SELECT toString(reading_date) AS reading_date, user_id, tariff_id, gauge_id, day_kw, night_kw " +
-                "FROM fact_meter_readings_dist FINAL " +
-                "WHERE realty_id = ? AND reading_date >= ? AND reading_date <= ? " +
-                "ORDER BY reading_date ASC";
+        String sql = """
+                SELECT reading_date, user_id, tariff_id, gauge_id, day_kw, night_kw
+                FROM fact_meter_readings_dist FINAL
+                WHERE realty_id = ?
+                  AND reading_date >= ?
+                  AND reading_date <= ?
+                ORDER BY reading_date ASC
+                """;
         return jdbcTemplate.queryForList(sql, realtyId, dateFrom, dateTo);
     }
 
@@ -251,11 +255,16 @@ public class ClickHouseRepository {
      * @return список мап платежей
      */
     public List<Map<String, Object>> getPayments(Long realtyId, Integer limit, Integer offset) {
-        String sql = "SELECT price, " +
-                "toString(invoice_deadline) AS invoice_deadline, " +
-                "formatDateTime(created_at, '%Y-%m-%d %H:%i:%S') AS created_at " +
-                "FROM fact_payments_dist WHERE realty_id = ? " +
-                "ORDER BY created_at DESC LIMIT ? OFFSET ?";
+        String sql = """
+                SELECT price, invoice_deadline, created_at
+                FROM fact_payments_dist
+                WHERE realty_id = ?
+                ORDER BY created_at DESC,
+                         invoice_deadline DESC,
+                         price DESC,
+                         user_id DESC
+                LIMIT ? OFFSET ?
+                """;
         return jdbcTemplate.queryForList(sql, realtyId, limit, offset);
     }
 }
