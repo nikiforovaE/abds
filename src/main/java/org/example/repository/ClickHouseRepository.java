@@ -183,8 +183,7 @@ public class ClickHouseRepository {
         String sql = "SELECT toString(reading_date) AS reading_date, user_id, tariff_id, gauge_id, day_kw, night_kw " +
                 "FROM fact_meter_readings_dist FINAL " +
                 "WHERE realty_id = ? AND reading_date >= ? AND reading_date <= ? " +
-                "ORDER BY reading_date ASC, created_at DESC " +
-                "LIMIT 1 BY reading_date";
+                "ORDER BY reading_date ASC";
         return jdbcTemplate.queryForList(sql, realtyId, dateFrom, dateTo);
     }
 
