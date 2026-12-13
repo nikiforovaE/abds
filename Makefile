@@ -63,6 +63,7 @@ load:
 	@for t in dim_users dim_realty dim_gauges dim_tariffs fact_gauge_bindings fact_invoice; do \
 		echo "Загружаем $$t..."; \
 		docker compose --env-file .env.local exec -T energosbyt_ch1 clickhouse-client \
+			--insert_distributed_sync 1 \
 			--database "$(CLICKHOUSE_DATABASE)" \
 			--query "$$(cat script/sql/dml/load/$$t.sql)" < data/$$t.dataset.csv || exit 1; \
 	done
@@ -75,6 +76,11 @@ gen:
 
 # Создаёт схему базы данных.
 schema:
+	@echo "Ждём Keeper"
+		@until docker compose --env-file .env.local exec -T energosbyt_ch1 clickhouse-client --query "SELECT 1 FROM system.zookeeper WHERE path = '/'" >/dev/null 2>&1; do \
+			sleep 1; \
+		done
+	@echo "Keeper готов, создаём таблицы в ClickHouse..."
 	@echo "Создаём таблицы в ClickHouse..."
 	@for f in script/sql/ddl/*.table.sql; do \
 		case "$$f" in *.dist.table.sql) continue ;; esac; \
@@ -87,6 +93,11 @@ schema:
 	done
 
 kafka-schema:
+	@echo "Создаём топики в Kafka..."
+	@for s in 1 2 3; do \
+		docker compose --env-file .env.local exec -T energosbyt_kafka kafka-topics --bootstrap-server localhost:9092 --create --if-not-exists --topic gauges_shard$$s --partitions 1 --replication-factor 1 >/dev/null 2>&1 || true; \
+		docker compose --env-file .env.local exec -T energosbyt_kafka kafka-topics --bootstrap-server localhost:9092 --create --if-not-exists --topic payments_shard$$s --partitions 1 --replication-factor 1 >/dev/null 2>&1 || true; \
+	done
 	@echo "Создаём Kafka-интеграцию на первой реплике каждого шарда..."
 	docker compose --env-file .env.local exec -T energosbyt_ch1 clickhouse-client --database energosbyt --multiquery < script/sql/ddl/kafka_shard1.sql
 	docker compose --env-file .env.local exec -T energosbyt_ch3 clickhouse-client --database energosbyt --multiquery < script/sql/ddl/kafka_shard2.sql
