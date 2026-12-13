@@ -167,10 +167,9 @@ services:
     networks:
       - energosbyt_net
     volumes:
+      - grafana_data:/var/lib/grafana
       - ./configs/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./configs/grafana/dashboards/energosbyt.json:/var/lib/grafana/dashboards/energosbyt.json:ro
-      - ./volume/grafana:/var/lib/grafana
-      - ./volume/grafana/logs:/var/log/grafana
     ports:
       - "3000:3000"
     depends_on:
@@ -257,3 +256,6 @@ services:
 networks:
   energosbyt_net:
     driver: bridge
+
+volumes:
+  grafana_data:
