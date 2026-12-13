@@ -76,11 +76,16 @@ gen:
 
 # Создаёт схему базы данных.
 schema:
-	@echo "Ждём Keeper"
-		@until docker compose --env-file .env.local exec -T energosbyt_ch1 clickhouse-client --query "SELECT 1 FROM system.zookeeper WHERE path = '/'" >/dev/null 2>&1; do \
-			sleep 1; \
-		done
-	@echo "Keeper готов, создаём таблицы в ClickHouse..."
+	@echo "Ожидаем готовности Keeper и кластера..."
+	@for i in $$(seq 1 30); do \
+		if docker compose --env-file .env.local exec -T energosbyt_ch1 clickhouse-client \
+			--receive_timeout=5 \
+			--query "SELECT count() FROM system.zookeeper WHERE path = '/'" >/dev/null 2>&1; then \
+			echo "Keeper готов!"; \
+			break; \
+		fi; \
+		sleep 2; \
+	done
 	@echo "Создаём таблицы в ClickHouse..."
 	@for f in script/sql/ddl/*.table.sql; do \
 		case "$$f" in *.dist.table.sql) continue ;; esac; \

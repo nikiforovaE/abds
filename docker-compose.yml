@@ -97,6 +97,7 @@ services:
   energosbyt_keeper1:
     image: clickhouse/clickhouse-keeper:26.7
     container_name: energosbyt_keeper1
+    hostname: energosbyt_keeper1
     volumes:
       - ./configs/keeper/1.xml:/etc/clickhouse-keeper/keeper_config.xml:ro
       - ./volume/energosbyt_keeper1:/var/lib/clickhouse-keeper
@@ -106,6 +107,7 @@ services:
   energosbyt_keeper2:
     image: clickhouse/clickhouse-keeper:26.7
     container_name: energosbyt_keeper2
+    hostname: energosbyt_keeper2
     volumes:
       - ./configs/keeper/2.xml:/etc/clickhouse-keeper/keeper_config.xml:ro
       - ./volume/energosbyt_keeper2:/var/lib/clickhouse-keeper
@@ -115,6 +117,7 @@ services:
   energosbyt_keeper3:
     image: clickhouse/clickhouse-keeper:26.7
     container_name: energosbyt_keeper3
+    hostname: energosbyt_keeper3
     volumes:
       - ./configs/keeper/3.xml:/etc/clickhouse-keeper/keeper_config.xml:ro
       - ./volume/energosbyt_keeper3:/var/lib/clickhouse-keeper
