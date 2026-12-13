@@ -2,6 +2,7 @@ x-environment: &environment
   CLICKHOUSE_USER: ${CLICKHOUSE_USER}
   CLICKHOUSE_PASSWORD: "${CLICKHOUSE_PASSWORD}"
   CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+  CLICKHOUSE_HOST: energosbyt-ch1
 
 x-clickhouse: &clickhouse
   image: clickhouse/clickhouse-server:26.7
@@ -19,6 +20,10 @@ services:
     <<: *clickhouse
     container_name: energosbyt_ch1
     hostname: energosbyt_ch1
+    networks:
+      default:
+        aliases:
+          - energosbyt-ch1
     ports:
       - "${CLICKHOUSE_HTTP_PORT:-8123}:8123"
       - "${CLICKHOUSE_PORT:-9000}:9000"
@@ -122,9 +127,9 @@ services:
     build: .
     container_name: energosbyt-app
     ports:
-      - "${APP_PORT:-8000}:${APP_PORT:-8000}"
+      - "${APP_PORT:-8081}:${APP_PORT:-8081}"
     environment:
-      - CLICKHOUSE_HOST=energosbyt_ch1
+      - CLICKHOUSE_HOST=energosbyt-ch1
       - CLICKHOUSE_HTTP_PORT=${CLICKHOUSE_HTTP_PORT:-8123}
       - CLICKHOUSE_PORT=${CLICKHOUSE_PORT:-9000}
       - CLICKHOUSE_USER=${CLICKHOUSE_USER:-default}
