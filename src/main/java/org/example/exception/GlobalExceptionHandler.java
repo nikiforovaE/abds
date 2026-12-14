@@ -18,9 +18,7 @@ import java.util.Map;
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(EmptyResultDataAccessException.class)
-    public ResponseEntity<Map<String, String>>
-
-    handleNotFound(EmptyResultDataAccessException ex) {
+    public ResponseEntity<Map<String, String>> handleNotFound(EmptyResultDataAccessException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Not found"));
     }
 

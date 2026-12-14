@@ -38,6 +38,11 @@ services:
       - ./configs/clickhouse/prometheus.xml:/etc/clickhouse-server/config.d/prometheus.xml:ro
       - ./configs/clickhouse/macros/1.xml:/etc/clickhouse-server/config.d/macros.xml:ro
       - ./volume/energosbyt_ch1:/var/lib/clickhouse
+    networks:
+      energosbyt_net:
+        aliases:
+          - energosbyt-ch1
+
 
   energosbyt_ch2:
     <<: *clickhouse
@@ -102,6 +107,8 @@ services:
 
   energosbyt_keeper1:
     <<: *keeper
+    container_name: energosbyt_keeper1
+    hostname: energosbyt_keeper1
     volumes:
       - ./configs/keeper/1.xml:/etc/clickhouse-keeper/keeper_config.xml:ro
       - ./volume/energosbyt_keeper1:/var/lib/clickhouse-keeper
@@ -110,6 +117,8 @@ services:
 
   energosbyt_keeper2:
     <<: *keeper
+    container_name: energosbyt_keeper2
+    hostname: energosbyt_keeper2
     volumes:
       - ./configs/keeper/2.xml:/etc/clickhouse-keeper/keeper_config.xml:ro
       - ./volume/energosbyt_keeper2:/var/lib/clickhouse-keeper
@@ -118,6 +127,8 @@ services:
 
   energosbyt_keeper3:
     <<: *keeper
+    container_name: energosbyt_keeper3
+    hostname: energosbyt_keeper3
     volumes:
       - ./configs/keeper/3.xml:/etc/clickhouse-keeper/keeper_config.xml:ro
       - ./volume/energosbyt_keeper3:/var/lib/clickhouse-keeper
@@ -131,7 +142,7 @@ services:
     ports:
       - "${APP_PORT:-8081}:${APP_PORT:-8081}"
     environment:
-      - CLICKHOUSE_HOST=energosbyt_ch1
+      - CLICKHOUSE_HOST=energosbyt-ch1
       - CLICKHOUSE_HTTP_PORT=${CLICKHOUSE_HTTP_PORT:-8123}
       - CLICKHOUSE_PORT=${CLICKHOUSE_PORT:-9000}
       - CLICKHOUSE_USER=${CLICKHOUSE_USER:-default}
