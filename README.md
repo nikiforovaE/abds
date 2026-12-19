@@ -98,7 +98,7 @@ erDiagram
 
 Вся интерактивная документация API генерируется автоматически на основе OpenAPI-спецификации.
 
-* **[Локальный Swagger UI](http://localhost:8080/swagger-ui/index.html):** доступен после запуска приложения
+* **[Локальный Swagger UI](http://localhost:8081/swagger-ui/index.html):** доступен после запуска приложения
 * **[Файл спецификации](api/swagger-api-docs.json):** актуальный JSON-файл спецификации со всеми эндпоинтами
 
 ### Основные эндпоинты:
@@ -191,3 +191,176 @@ make stop
   [репозитории курса abds](https://github.com/sitnikovik/abds).
 
 ***
+
+Дополнительные сценарии проверки:
+Все сценарии проверяются вручную через SQL и `kafka-console-producer`
+
+| Сценарий | Как проверить |
+| --- | --- |
+| Показание легло на свой шард | Отправьте сообщение с `realty_id = 1` в `gauges_shard1` через `kafka-console-producer` (по правилу (1-1)%3+1 = 1). Строка появилась на `ch1` и `ch2`, на остальных узлах её нет |
+| Репликация внутри шарда | `clusterAllReplicas`: счётчики первой и второй реплики каждого шарда совпадают |
+| Корректировка из потока | Отправьте то же показание за ту же дату с более поздним `created_at`: одна строка с `FINAL` |
+| Сервис лабы 1 работает на кластере | `GET /realty/{id}/readings` отвечает контрактом лабы 1 — одна строка за дату, корректировки из потока учтены |
+| Отказ второй реплики | `docker compose stop` второй реплики шарда: поток продолжает писаться на первой реплике; `docker compose start`: реплика догнала данные |
+| Платежи и собираемость | Сумма платежей меньше суммы счетов и больше нуля; на дашборде собираемость меньше 100% |
+| Потребление читается со всех шардов | Панель потребления показывает все 36 месяцев после полного прогона продюсера |
+### 1. Показание легло на свой шард
+
+**Команда отправки:**
+```bash
+docker compose --env-file .env.local exec -T energosbyt_kafka kafka-console-producer \
+  --bootstrap-server localhost:9092 --topic gauges_shard1 <<EOF
+{"realty_id": 1, "user_id": 1, "tariff_id": 1, "gauge_id": 1, "reading_date": "2026-10-01", "day_kw": 1250, "night_kw": 300, "created_at": "2026-10-01 20:00:00"}
+EOF
+```
+
+**Команда проверки:**
+```bash
+docker compose --env-file .env.local exec -T energosbyt_ch1 clickhouse-client --query "
+SELECT hostName(), count() 
+FROM clusterAllReplicas('energosbyt', energosbyt.fact_meter_readings)
+WHERE realty_id = 1 AND reading_date = '2026-10-01'
+GROUP BY hostName() ORDER BY hostName();"
+```
+
+**Результат:**
+```text
+energosbyt_ch1	1
+energosbyt_ch2	1
+```
+Сообщение по правилу маршрутизации попало строго на шард 1 (`ch1` и `ch2`), не затронув остальные узлы кластера.
+
+---
+
+### 2. Репликация внутри шарда
+
+**Команда проверки:**
+```bash
+docker compose --env-file .env.local exec -T energosbyt_ch1 clickhouse-client --query "
+SELECT hostName(), count() AS rows
+FROM clusterAllReplicas('energosbyt', energosbyt.fact_meter_readings)
+GROUP BY hostName() ORDER BY hostName();"
+```
+
+**Результат:**
+```text
+energosbyt_ch1	366065
+energosbyt_ch2	366065
+energosbyt_ch3	364968
+energosbyt_ch4	364968
+energosbyt_ch5	364968
+energosbyt_ch6	364968
+```
+Количество строк внутри каждой пары реплик строго совпадает, подтверждая корректную работу механизма репликации через Keeper.
+
+---
+
+### 3. Корректировка из потока
+
+**Команда отправки:**
+```bash
+docker compose --env-file .env.local exec -T energosbyt_kafka kafka-console-producer \
+  --bootstrap-server localhost:9092 --topic gauges_shard1 <<EOF
+{"realty_id": 1, "user_id": 1, "tariff_id": 1, "gauge_id": 1, "reading_date": "2026-10-01", "day_kw": 1300, "night_kw": 350, "created_at": "2026-10-01 21:00:00"}
+EOF
+```
+
+**Команда проверки:**
+```bash
+sleep 10
+docker compose --env-file .env.local exec -T energosbyt_ch1 clickhouse-client --query "
+SELECT day_kw, night_kw, created_at 
+FROM energosbyt.fact_meter_readings_dist FINAL
+WHERE realty_id = 1 AND reading_date = '2026-10-01'
+ORDER BY created_at DESC LIMIT 1;"
+```
+
+**Результат:**
+```text
+1300	350	2026-10-01 21:00:00
+```
+Механизм `ReplacingMergeTree` с модификатором `FINAL` успешно отдал актуальное скорректированное показание с более поздним `created_at`.
+
+---
+
+### 4. Сервис лабы 1 работает на кластере
+
+**Команда проверки:**
+```bash
+curl -s "http://localhost:8081/realty/1/readings?date_from=2026-10-01&date_to=2026-10-01"
+```
+
+**Результат:**
+```json
+{"count":1,"readings":[{"reading_date":"2026-10-01","user_id":1,"tariff_id":1,"gauge_id":1,"day_kw":1300,"night_kw":350}]}
+```
+API-сервис прозрачно считывает данные через Distributed-таблицу, возвращая актуальную строку без дубликатов по исходному контракту.
+
+---
+
+### 5. Отказ второй реплики
+
+**Команда остановки реплики и отправки:**
+```bash
+docker compose --env-file .env.local stop energosbyt_ch2
+
+docker compose --env-file .env.local exec -T energosbyt_kafka kafka-console-producer \
+  --bootstrap-server localhost:9092 --topic gauges_shard1 <<EOF
+{"realty_id": 1, "user_id": 1, "tariff_id": 1, "gauge_id": 1, "reading_date": "2026-10-02", "day_kw": 1400, "night_kw": 400, "created_at": "2026-10-02 20:00:00"}
+EOF
+```
+
+**Команда запуска и проверки восстановления:**
+```bash
+docker compose --env-file .env.local start energosbyt_ch2
+sleep 6
+
+docker compose --env-file .env.local exec -T energosbyt_ch1 clickhouse-client --query "
+SELECT hostName(), count() 
+FROM clusterAllReplicas('energosbyt', energosbyt.fact_meter_readings)
+WHERE realty_id = 1 AND reading_date = '2026-10-02'
+GROUP BY hostName() ORDER BY hostName();"
+```
+
+**Результат:**
+```text
+energosbyt_ch1	3
+energosbyt_ch2	3
+```
+При отключении `ch2` приём потока на `ch1` не прерывался, а после старта вторая реплика оперативно синхронизировала отставание по логу репликации.
+
+---
+
+### 6. Платежи и собираемость
+
+**Команда проверки:**
+```bash
+docker compose --env-file .env.local exec -T energosbyt_ch1 clickhouse-client --query "
+SELECT
+    (SELECT sum(price) FROM energosbyt.fact_payments_dist) AS paid,
+    (SELECT sum(price) FROM energosbyt.fact_invoice_dist) AS invoiced,
+    round(paid / invoiced * 100, 2) AS collection_rate;"
+```
+
+**Результат:**
+```text
+3323712260	3758065380	88.44
+```
+Собираемость составляет 88.44%, что подтверждает наличие частичных оплат и задолженностей согласно бизнес-логике ТЗ.
+
+---
+
+### 7. Потребление читается со всех шардов
+
+**Команда проверки:**
+```bash
+docker compose --env-file .env.local exec -T energosbyt_ch1 clickhouse-client --query "
+SELECT count(DISTINCT toYYYYMM(reading_date)) 
+FROM energosbyt.fact_meter_readings_dist;"
+```
+
+**Результат:**
+```text
+36
+```
+Распределённая таблица корректно агрегирует потребление со всех трёх шардов за весь требуемый период в 36 месяцев без потерь данных.

@@ -1,4 +1,5 @@
-CREATE TABLE IF NOT EXISTS energosbyt.fact_invoice
+-- Локальная таблица счетов на кластере.
+CREATE TABLE IF NOT EXISTS energosbyt.fact_invoice ON CLUSTER energosbyt
 (
     realty_id  UInt64,  -- Идентификатор объекта
     user_id    UInt64,  -- Идентификатор собственника
@@ -9,5 +10,6 @@ CREATE TABLE IF NOT EXISTS energosbyt.fact_invoice
     price      UInt64,  -- Сумма счёта, копейки
     deadline   Date,    -- Срок оплаты
     created_at DateTime -- Дата выставления счёта
-) ENGINE = MergeTree()
-ORDER BY (realty_id, created_at);
+) ENGINE = ReplicatedMergeTree('/clickhouse/tables/{shard}/fact_invoice', '{replica}')
+      PARTITION BY (toYYYYMM(created_at))
+      ORDER BY (created_at, realty_id);

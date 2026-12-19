@@ -30,9 +30,7 @@ public class ClickHouseRepository {
      * @return true, если объект существует, иначе false
      */
     public boolean realtyExists(Long realtyId) {
-        Integer count = jdbcTemplate.queryForObject(
-                "SELECT count() FROM dim_realty WHERE id = ?", Integer.class, realtyId);
-        return count != null && count > 0;
+        return !jdbcTemplate.query("SELECT id FROM dim_realty_dist WHERE id = ? LIMIT 1", (rs, rowNum) -> rs.getLong("id"), realtyId).isEmpty();
     }
 
     /**
@@ -42,8 +40,7 @@ public class ClickHouseRepository {
      * @return true, если собственник существует, иначе false
      */
     public boolean userExists(Long userId) {
-        Integer count = jdbcTemplate.queryForObject(
-                "SELECT count() FROM dim_users FINAL WHERE id = ?", Integer.class, userId);
+        Long count = jdbcTemplate.queryForObject("SELECT count() FROM dim_users_dist FINAL WHERE id = ?", Long.class, userId);
         return count != null && count > 0;
     }
 
@@ -54,8 +51,7 @@ public class ClickHouseRepository {
      * @return true, если счётчик существует, иначе false
      */
     public boolean gaugeExists(Long gaugeId) {
-        Integer count = jdbcTemplate.queryForObject(
-                "SELECT count() FROM dim_gauges WHERE id = ?", Integer.class, gaugeId);
+        Integer count = jdbcTemplate.queryForObject("SELECT count() FROM dim_gauges_dist WHERE id = ?", Integer.class, gaugeId);
         return count != null && count > 0;
     }
 
@@ -66,8 +62,7 @@ public class ClickHouseRepository {
      * @return true, если тариф существует, иначе false
      */
     public boolean tariffExists(Long tariffId) {
-        Integer count = jdbcTemplate.queryForObject(
-                "SELECT count() FROM dim_tariffs FINAL WHERE id = ?", Integer.class, tariffId);
+        Integer count = jdbcTemplate.queryForObject("SELECT count() FROM dim_tariffs_dist FINAL WHERE id = ?", Integer.class, tariffId);
         return count != null && count > 0;
     }
 
@@ -78,7 +73,7 @@ public class ClickHouseRepository {
      * @return мапа с полями пользователя (id, fio, phone, phone_prev)
      */
     public Map<String, Object> getUser(Long id) {
-        String sql = "SELECT id, fio, phone, phone_prev FROM dim_users FINAL WHERE id = ? LIMIT 1";
+        String sql = "SELECT id, fio, phone, phone_prev FROM dim_users_dist FINAL WHERE id = ? LIMIT 1";
         return jdbcTemplate.queryForMap(sql, id);
     }
 
@@ -89,9 +84,7 @@ public class ClickHouseRepository {
      * @return мапа с полями пользователя и форматированной датой создания
      */
     public Map<String, Object> getUserForUpdate(Long id) {
-        String sql = "SELECT id, fio, phone, phone_prev, " +
-                "formatDateTime(created_at, '%Y-%m-%d %H:%i:%S') AS created_at " +
-                "FROM dim_users FINAL WHERE id = ? LIMIT 1";
+        String sql = "SELECT id, fio, phone, phone_prev, " + "formatDateTime(created_at, '%Y-%m-%d %H:%i:%S') AS created_at " + "FROM dim_users_dist FINAL WHERE id = ? LIMIT 1";
         return jdbcTemplate.queryForMap(sql, id);
     }
 
@@ -105,8 +98,7 @@ public class ClickHouseRepository {
      * @param createdAt дата создания исходной записи
      */
     public synchronized void updateUserVersion(Long id, String fio, String phone, String phonePrev, String createdAt) {
-        String sql = "INSERT INTO dim_users (id, fio, phone, phone_prev, created_at, updated_at) " +
-                "SELECT ?, ?, ?, ?, ?, greatest(now(), (SELECT max(updated_at) FROM dim_users FINAL WHERE id = ?) + INTERVAL 1 SECOND)";
+        String sql = "INSERT INTO dim_users_dist (id, fio, phone, phone_prev, created_at, updated_at) " + "SELECT ?, ?, ?, ?, ?, greatest(now(), (SELECT max(updated_at) FROM dim_users_dist FINAL WHERE id = ?) + INTERVAL 1 SECOND)";
         jdbcTemplate.update(sql, id, fio, phone, phonePrev, createdAt, id);
     }
 
@@ -117,8 +109,7 @@ public class ClickHouseRepository {
      * @return мапа с параметрами объекта недвижимости
      */
     public Map<String, Object> getRealty(Long id) {
-        String sql = "SELECT id, address, square, type, number, rooms, floor, porch " +
-                "FROM dim_realty WHERE id = ? LIMIT 1";
+        String sql = "SELECT id, address, square, type, number, rooms, floor, porch " + "FROM dim_realty_dist WHERE id = ? LIMIT 1";
         return jdbcTemplate.queryForMap(sql, id);
     }
 
@@ -129,9 +120,7 @@ public class ClickHouseRepository {
      * @return мапа с данными активного счётчика и версии привязки
      */
     public Map<String, Object> getActiveGaugeBinding(Long realtyId) {
-        String sql = "SELECT gauge_id, version, sum(sign) AS s " +
-                "FROM fact_gauge_bindings FINAL " +
-                "WHERE realty_id = ? GROUP BY gauge_id, version HAVING s > 0 LIMIT 1";
+        String sql = "SELECT gauge_id, version, sum(sign) AS s " + "FROM fact_gauge_bindings_dist FINAL " + "WHERE realty_id = ? GROUP BY gauge_id, version HAVING s > 0 " + "ORDER BY version DESC LIMIT 1.";
         return jdbcTemplate.queryForMap(sql, realtyId);
     }
 
@@ -144,8 +133,7 @@ public class ClickHouseRepository {
      * @param version  версия привязки
      */
     public void insertGaugeBinding(Long gaugeId, Long realtyId, int sign, Long version) {
-        String sql = "INSERT INTO fact_gauge_bindings (gauge_id, realty_id, created_at, sign, version) " +
-                "VALUES (?, ?, now(), ?, ?)";
+        String sql = "INSERT INTO fact_gauge_bindings_dist (gauge_id, realty_id, created_at, sign, version) " + "VALUES (?, ?, now(), ?, ?)";
         jdbcTemplate.update(sql, gaugeId, realtyId, sign, version);
     }
 
@@ -160,11 +148,8 @@ public class ClickHouseRepository {
      * @param dayKw       показание дневного счётчика (кВт·ч)
      * @param nightKw     показание ночного счётчика (кВт·ч)
      */
-    public void insertReading(Long realtyId, Long userId, Long tariffId, Long gaugeId,
-                              String readingDate, Integer dayKw, Integer nightKw) {
-        String sql = "INSERT INTO fact_meter_readings " +
-                "(realty_id, user_id, tariff_id, gauge_id, reading_date, day_kw, night_kw, created_at) " +
-                "SELECT ?, ?, ?, ?, ?, ?, ?, greatest(now(), (SELECT max(created_at) FROM fact_meter_readings WHERE realty_id = ? AND gauge_id = ? AND reading_date = ?) + INTERVAL 1 SECOND)";
+    public void insertReading(Long realtyId, Long userId, Long tariffId, Long gaugeId, String readingDate, Integer dayKw, Integer nightKw) {
+        String sql = "INSERT INTO fact_meter_readings_dist " + "(realty_id, user_id, tariff_id, gauge_id, reading_date, day_kw, night_kw, created_at) " + "SELECT ?, ?, ?, ?, ?, ?, ?, greatest(now(), (SELECT max(created_at) FROM fact_meter_readings_dist WHERE realty_id = ? AND gauge_id = ? AND reading_date = ?) + INTERVAL 1 SECOND)";
         jdbcTemplate.update(sql, realtyId, userId, tariffId, gaugeId, readingDate, dayKw, nightKw, realtyId, gaugeId, readingDate);
     }
 
@@ -176,12 +161,15 @@ public class ClickHouseRepository {
      * @param dateTo   конечная дата периода
      * @return список мап с показаниями по дням
      */
-    @SuppressWarnings("rawtypes")
-    public List getReadings(Long realtyId, String dateFrom, String dateTo) {
-        String sql = "SELECT toString(reading_date) AS reading_date, user_id, tariff_id, gauge_id, day_kw, night_kw " +
-                "FROM fact_meter_readings FINAL " +
-                "WHERE realty_id = ? AND reading_date >= ? AND reading_date <= ? " +
-                "ORDER BY reading_date ASC";
+    public List<Map<String, Object>> getReadings(Long realtyId, String dateFrom, String dateTo) {
+        String sql = """
+                SELECT toString(reading_date) AS reading_date, user_id, tariff_id, gauge_id, day_kw, night_kw
+                FROM fact_meter_readings_dist FINAL
+                WHERE realty_id = ?
+                  AND reading_date >= ?
+                  AND reading_date <= ?
+                ORDER BY reading_date ASC
+                """;
         return jdbcTemplate.queryForList(sql, realtyId, dateFrom, dateTo);
     }
 
@@ -192,8 +180,7 @@ public class ClickHouseRepository {
      * @return общее количество счетов
      */
     public Long countInvoices(Long realtyId) {
-        return jdbcTemplate.queryForObject(
-                "SELECT count() FROM fact_invoice WHERE realty_id = ?", Long.class, realtyId);
+        return jdbcTemplate.queryForObject("SELECT count() FROM fact_invoice_dist WHERE realty_id = ?", Long.class, realtyId);
     }
 
     /**
@@ -205,11 +192,7 @@ public class ClickHouseRepository {
      * @return список счетов
      */
     public List<Map<String, Object>> getInvoices(Long realtyId, Integer limit, Integer offset) {
-        String sql = "SELECT tariff_id, gauge_id, day_kw, night_kw, price, " +
-                "toString(deadline) AS deadline, " +
-                "formatDateTime(created_at, '%Y-%m-%d %H:%i:%S') AS created_at " +
-                "FROM fact_invoice WHERE realty_id = ? " +
-                "ORDER BY created_at DESC LIMIT ? OFFSET ?";
+        String sql = "SELECT tariff_id, gauge_id, day_kw, night_kw, price, " + "toString(deadline) AS deadline, " + "formatDateTime(created_at, '%Y-%m-%d %H:%i:%S') AS created_at " + "FROM fact_invoice_dist WHERE realty_id = ? " + "ORDER BY created_at DESC LIMIT ? OFFSET ?";
         return jdbcTemplate.queryForList(sql, realtyId, limit, offset);
     }
 
@@ -220,11 +203,42 @@ public class ClickHouseRepository {
      * @return мапа с параметрами версии тарифа
      */
     public Map<String, Object> getTariffByDate(String dateTimeStr) {
-        String sql = "SELECT id, name, price_day_kwph, price_night_kwph, " +
-                "formatDateTime(valid_from, '%Y-%m-%d %H:%i:%S') AS valid_from, " +
-                "formatDateTime(valid_to, '%Y-%m-%d %H:%i:%S') AS valid_to " +
-                "FROM dim_tariffs FINAL " +
-                "WHERE valid_from <= ? AND valid_to > ? LIMIT 1";
+        String sql = "SELECT id, name, price_day_kwph, price_night_kwph, " + "formatDateTime(valid_from, '%Y-%m-%d %H:%i:%S') AS valid_from, " + "formatDateTime(valid_to, '%Y-%m-%d %H:%i:%S') AS valid_to " + "FROM dim_tariffs_dist FINAL " + "WHERE valid_from <= ? AND valid_to > ? " + "ORDER BY id ASC LIMIT 1";
         return jdbcTemplate.queryForMap(sql, dateTimeStr, dateTimeStr);
+    }
+
+    /**
+     * Возвращает общее количество платежей объекта недвижимости.
+     *
+     * @param realtyId идентификатор объекта недвижимости
+     * @return общее число платежей, совершённых по данному объекту
+     */
+    public Long countPayments(Long realtyId) {
+        return jdbcTemplate.queryForObject("SELECT count() FROM fact_payments_dist WHERE realty_id = ?", Long.class, realtyId);
+    }
+
+    /**
+     * Возвращает список платежей объекта недвижимости с поддержкой пагинации,
+     * отсортированный по дате совершения платежа
+     *
+     * @param realtyId идентификатор объекта недвижимости
+     * @param limit    максимальное количество записей на странице
+     * @param offset   количество записей, которые необходимо пропустить
+     * @return список мап платежей
+     */
+    public List<Map<String, Object>> getPayments(Long realtyId, Integer limit, Integer offset) {
+        String sql = """
+                SELECT price,
+                       toString(invoice_deadline) AS invoice_deadline,
+                       formatDateTime(created_at, '%Y-%m-%d %H:%i:%S') AS created_at
+                FROM fact_payments_dist
+                WHERE realty_id = ?
+                ORDER BY created_at DESC,
+                         invoice_deadline DESC,
+                         price DESC,
+                         user_id DESC
+                LIMIT ? OFFSET ?
+                """;
+        return jdbcTemplate.queryForList(sql, realtyId, limit, offset);
     }
 }

@@ -14,6 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
+import java.util.List;
 
 @Tag(name = "Realty", description = "Управление объектами недвижимости и приборами учёта")
 @RestController
@@ -138,5 +139,86 @@ public class RealtyController {
 
         repository.insertGaugeBinding(gaugeId, id, 1, currentVersion + 1);
         return ResponseEntity.status(HttpStatus.CREATED).build();
+    }
+
+    @Operation(
+            summary = "Платежи объекта",
+            description = "Возвращает список совершённых платежей для указанного объекта недвижимости"
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Список платежей успешно получен",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = """
+                                            {
+                                                "payments": [
+                                                    {
+                                                        "price": 46500,
+                                                        "invoice_deadline": "2026-11-10",
+                                                        "created_at": "2026-11-05 12:00:00"
+                                                    }
+                                                ],
+                                                "count": 32
+                                            }
+                                            """
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Невалидные параметры пагинации",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = {
+                                    @ExampleObject(
+                                            name = "Невалидный limit",
+                                            value = "{\"message\": \"invalid \\\"limit\\\" parameter\"}"
+                                    ),
+                                    @ExampleObject(
+                                            name = "Невалидный offset",
+                                            value = "{\"message\": \"invalid \\\"offset\\\" parameter\"}"
+                                    )
+                            }
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Объект недвижимости не найден",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(value = "{\"message\": \"Not found\"}")
+                    )
+            )
+    })
+    @GetMapping("/{id}/payments")
+    public ResponseEntity<?> getPayments(
+            @Parameter(description = "Идентификатор объекта недвижимости", example = "1")
+            @PathVariable Long id,
+            @Parameter(description = "Количество платежей на странице", example = "10")
+            @RequestParam(defaultValue = "10") Integer limit,
+            @Parameter(description = "Сколько платежей пропустить", example = "0")
+            @RequestParam(defaultValue = "0") Integer offset) {
+
+        if (limit < 0) {
+            return ResponseEntity.badRequest().body(Map.of("message", "invalid \"limit\" parameter"));
+        }
+        if (offset < 0) {
+            return ResponseEntity.badRequest().body(Map.of("message", "invalid \"offset\" parameter"));
+        }
+
+        if (!repository.realtyExists(id)) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Not found"));
+        }
+
+        Long totalCount = repository.countPayments(id);
+        List<Map<String, Object>> payments = repository.getPayments(id, limit, offset);
+
+        return ResponseEntity.ok(Map.of(
+                "payments", payments,
+                "count", totalCount != null ? totalCount : 0
+        ));
     }
 }

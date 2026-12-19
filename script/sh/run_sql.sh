@@ -10,7 +10,7 @@ if [ -f .env.local ]; then
     export $(grep -v '^#' .env.local | xargs)
 fi
 
-CONTAINER="clickhouse"
+CONTAINER="energosbyt_ch1"
 CH_USER="${CLICKHOUSE_USER:-default}"
 CH_PASSWORD="${CLICKHOUSE_PASSWORD:-}"
 CH_DB="${CLICKHOUSE_DATABASE:-energosbyt}"
@@ -35,7 +35,7 @@ if [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null)" != "tr
 fi
 
 # Создаём базу, если её ещё нет
-if ! docker exec "$CONTAINER" clickhouse-client --user "$CH_USER" --password "$CH_PASSWORD" --query "CREATE DATABASE IF NOT EXISTS $CH_DB"; then
+if ! docker exec "$CONTAINER" clickhouse-client --user "$CH_USER" --password "$CH_PASSWORD" --query "CREATE DATABASE IF NOT EXISTS $CH_DB ON CLUSTER energosbyt"; then
     echo "Error: не удалось создать базу $CH_DB" >&2
     exit 1
 fi
