@@ -239,8 +239,6 @@ services:
     ports:
       - "8080:8080"
     environment:
-      KAFKA_CLUSTERS_0_ta/dim_gauges.dataset.csv в dim_gauges. Данные приходят через stdin.
-      INSERT INTO energosbNAME: local
       # Сервер Kafka, к которому подключается UI
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: energosbyt_kafka:29092
     networks:
