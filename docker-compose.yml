@@ -242,6 +242,8 @@ services:
       KAFKA_CLUSTERS_0_NAME: local
       # Сервер Kafka, к которому подключается UI
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: energosbyt_kafka:29092
+    networks:
+      - energosbyt_net
 
   # Экспортер метрик Kafka для Prometheus.
   # Собирает метрики брокера: consumer lag, throughput, количество топиков/партиций.
