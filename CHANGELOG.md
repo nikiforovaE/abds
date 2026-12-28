@@ -5,6 +5,25 @@
 Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.0.0/),
 и этот проект придерживается [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [v1.2.0] - 2026-12-7
+
+### Добавлено
+
+- Реализация Лабораторной работы №2: кластер ClickHouse (репликация, шардирование и поток данных из Kafka).
+- Кластерная инфраструктура в `docker-compose.yml`: 6 узлов ClickHouse (`energosbyt_ch1`…`ch6`), 3 узла Keeper, Kafka, Kafka UI, Kafka Exporter, Prometheus и Grafana.
+- Конфигурации кластера: `remote-servers.xml`, макросы `{shard}`/`{replica}` и экспортер метрик Prometheus.
+- Таблица `fact_payments` и Distributed-обёртки `*_dist` поверх всех таблиц схемы.
+- Потоковый приём данных из Kafka: топики `gauges_shard1..3` и `payments_shard1..3`, Kafka-таблицы и материализованные представления на первых репликах шардов (`ch1`, `ch3`, `ch5`).
+- Фоновый продюсер (`script/py/streamer.py`) для батчевой отправки показаний и платежей.
+- Эндпоинт `GET /realty/{id}/payments` в HTTP-сервисе и обновление `api/api-docs.json`.
+- Провижининг Grafana (Prometheus + ClickHouse) и дашборд `energosbyt.json`.
+
+### Изменено
+
+- Локальные таблицы переведены на реплицируемые движки (`Replicated*`) с `ON CLUSTER energosbyt`; для fact-таблиц задан ключ шардирования `(realty_id - 1) % 3`.
+- HTTP-сервис мигрирован на чтение через `*_dist`.
+
+
 ## [v1.1.0] - 2026-11-15
 
 ### Добавлено
